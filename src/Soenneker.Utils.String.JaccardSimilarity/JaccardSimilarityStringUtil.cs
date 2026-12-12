@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Diagnostics.Contracts;
 using System;
 
@@ -36,37 +37,25 @@ public static class JaccardSimilarityStringUtil
         if (s1 == s2)
             return 1.0;
 
-        HashSet<string> hashSet1 = Tokenize(s1);
-        HashSet<string> hashSet2 = Tokenize(s2);
-
-        int originalCount1 = hashSet1.Count;
-        hashSet1.IntersectWith(hashSet2);
-        int intersectionCount = hashSet1.Count;
-
-        int unionCount = originalCount1 + hashSet2.Count - intersectionCount;
-
-        return (double)intersectionCount / unionCount;
+        var tokens = new Dictionary<string, byte>(StringComparer.Ordinal);
+        AddTokens(tokens, s1, 1);
+        int intersection = AddTokens(tokens, s2, 2);
+        return (double)intersection / tokens.Count;
     }
 
-    private static HashSet<string> Tokenize(string value)
+    private static int AddTokens(Dictionary<string, byte> tokens, ReadOnlySpan<char> span, byte side)
     {
-        var result = new HashSet<string>(StringComparer.Ordinal);
-        HashSet<string>.AlternateLookup<ReadOnlySpan<char>> lookup = result.GetAlternateLookup<ReadOnlySpan<char>>();
-        ReadOnlySpan<char> span = value;
-        var start = 0;
-
-        // Preserve Split(' ') semantics, including empty entries.
-        for (var i = 0; i <= span.Length; i++)
+        var lookup = tokens.GetAlternateLookup<ReadOnlySpan<char>>();
+        int intersection = 0;
+        // Empty tokens are significant, matching Split(' ') semantics.
+        foreach (Range range in span.Split(' '))
         {
-            if (i != span.Length && span[i] != ' ')
-                continue;
-
-            ReadOnlySpan<char> token = span[start..i];
-            lookup.Add(token);
-
-            start = i + 1;
+            ref byte mask = ref CollectionsMarshal.GetValueRefOrAddDefault(lookup, span[range], out _);
+            if (side == 2 && mask == 1)
+                intersection++;
+            mask |= side;
         }
 
-        return result;
+        return intersection;
     }
 }

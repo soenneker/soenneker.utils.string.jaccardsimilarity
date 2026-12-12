@@ -12,6 +12,13 @@ public class JaccardSimilarityStringUtilTests : HostedUnitTest
     }
 
     [Test]
+    public void Counts_duplicate_and_empty_tokens_only_once()
+    {
+        JaccardSimilarityStringUtil.CalculateSimilarity("a  a b", "a a  c").Should().BeApproximately(0.5, 1e-12);
+        JaccardSimilarityStringUtil.CalculateSimilarity("", " ").Should().Be(1);
+    }
+
+    [Test]
     [Arguments("", "", 1)]
     [Arguments("abc", "", 0)]
     [Arguments("", "xyz", 0)]
