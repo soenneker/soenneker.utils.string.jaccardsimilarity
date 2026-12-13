@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using System.Diagnostics.Contracts;
 using System;
 
@@ -37,20 +35,31 @@ public static class JaccardSimilarityStringUtil
         if (s1 == s2)
             return 1.0;
 
-        var tokens = new Dictionary<string, byte>(StringComparer.Ordinal);
-        AddTokens(tokens, s1, 1);
-        int intersection = AddTokens(tokens, s2, 2);
-        return (double)intersection / tokens.Count;
+        // Two distinct single tokens cannot intersect. Empty tokens still count.
+        if (!s1.AsSpan().Contains(' ') && !s2.AsSpan().Contains(' '))
+            return s1.AsSpan().IsEmpty && s2.AsSpan().IsEmpty ? 1.0 : 0.0;
+
+        var tokens = new TokenMap((long)s1.AsSpan().Length + s2.AsSpan().Length);
+        try
+        {
+            AddTokens(ref tokens, s1.AsMemory(), 1);
+            int intersection = AddTokens(ref tokens, s2.AsMemory(), 2);
+            return (double)intersection / tokens.Count;
+        }
+        finally
+        {
+            tokens.Release();
+        }
     }
 
-    private static int AddTokens(Dictionary<string, byte> tokens, ReadOnlySpan<char> span, byte side)
+    private static int AddTokens(ref TokenMap tokens, ReadOnlyMemory<char> text, byte side)
     {
-        var lookup = tokens.GetAlternateLookup<ReadOnlySpan<char>>();
+        ReadOnlySpan<char> span = text.Span;
         int intersection = 0;
         // Empty tokens are significant, matching Split(' ') semantics.
         foreach (Range range in span.Split(' '))
         {
-            ref byte mask = ref CollectionsMarshal.GetValueRefOrAddDefault(lookup, span[range], out _);
+            ref byte mask = ref tokens.GetOrAdd(text[range]);
             if (side == 2 && mask == 1)
                 intersection++;
             mask |= side;
