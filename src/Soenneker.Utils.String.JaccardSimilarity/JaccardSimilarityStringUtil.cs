@@ -35,9 +35,17 @@ public static class JaccardSimilarityStringUtil
         if (s1 == s2)
             return 1.0;
 
-        // Two distinct single tokens cannot intersect. Empty tokens still count.
-        if (!s1.AsSpan().Contains(' ') && !s2.AsSpan().Contains(' '))
-            return s1.AsSpan().IsEmpty && s2.AsSpan().IsEmpty ? 1.0 : 0.0;
+        ReadOnlySpan<char> first = s1;
+        ReadOnlySpan<char> second = s2;
+        bool singleFirst = !first.Contains(' ');
+        bool singleSecond = !second.Contains(' ');
+        if (singleFirst && singleSecond)
+            return first.IsEmpty && second.IsEmpty ? 1.0 : 0.0;
+
+        // A missing substring rules out a shared token. Hits still need boundary and union checks.
+        if (singleFirst && !second.Contains(first, StringComparison.Ordinal) ||
+            singleSecond && !first.Contains(second, StringComparison.Ordinal))
+            return 0.0;
 
         var tokens = new TokenMap((long)s1.AsSpan().Length + s2.AsSpan().Length);
         try
