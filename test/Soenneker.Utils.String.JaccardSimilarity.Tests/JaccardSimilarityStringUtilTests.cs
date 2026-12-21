@@ -12,6 +12,33 @@ public class JaccardSimilarityStringUtilTests : HostedUnitTest
     }
 
     [Test]
+    [Arguments(24)]
+    [Arguments(25)]
+    [Arguments(513)]
+    public void Counts_survive_table_growth_and_reuse(int size)
+    {
+        var words = new string[size];
+        for (int i = 0; i < size; i++)
+            words[i] = "w" + i;
+
+        string first = string.Join(" ", words);
+        string second = string.Join(" ", words, 1, size - 1) + " extra";
+        double expected = (size - 1d) / (size + 1);
+        for (int i = 0; i < 3; i++)
+        {
+            JaccardSimilarityStringUtil.CalculateSimilarity(first, second).Should().BeApproximately(expected, 1e-12);
+            JaccardSimilarityStringUtil.CalculateSimilarity(second, first).Should().BeApproximately(expected, 1e-12);
+        }
+    }
+
+    [Test]
+    public void Repeated_separators_keep_one_empty_token_and_preserve_tabs()
+    {
+        string input = "  a a aa" + new string(' ', 500) + "a\tb ";
+        JaccardSimilarityStringUtil.CalculateSimilarity(input, "a  a a\tb").Should().BeApproximately(0.75, 1e-12);
+    }
+
+    [Test]
     public void Counts_duplicate_and_empty_tokens_only_once()
     {
         JaccardSimilarityStringUtil.CalculateSimilarity("a  a b", "a a  c").Should().BeApproximately(0.5, 1e-12);

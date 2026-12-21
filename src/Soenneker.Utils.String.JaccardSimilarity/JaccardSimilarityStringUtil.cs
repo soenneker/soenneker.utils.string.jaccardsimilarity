@@ -47,11 +47,11 @@ public static class JaccardSimilarityStringUtil
             singleSecond && !first.Contains(second, StringComparison.Ordinal))
             return 0.0;
 
-        var tokens = new TokenMap((long)s1.AsSpan().Length + s2.AsSpan().Length);
+        var tokens = new TokenMap(first, second, stackalloc TokenEntry[32]);
         try
         {
-            AddTokens(ref tokens, s1.AsMemory(), 1);
-            int intersection = AddTokens(ref tokens, s2.AsMemory(), 2);
+            AddTokens(ref tokens, first, 1);
+            int intersection = AddTokens(ref tokens, second, 2);
             return (double)intersection / tokens.Count;
         }
         finally
@@ -60,14 +60,58 @@ public static class JaccardSimilarityStringUtil
         }
     }
 
-    private static int AddTokens(ref TokenMap tokens, ReadOnlyMemory<char> text, byte side)
+    private static int AddTokens(ref TokenMap tokens, ReadOnlySpan<char> span, byte side)
     {
-        ReadOnlySpan<char> span = text.Span;
         int intersection = 0;
-        // Empty tokens are significant, matching Split(' ') semantics.
-        foreach (Range range in span.Split(' '))
+        // One empty token covers every leading, trailing or repeated separator.
+        bool hasEmpty = false;
+        int start = 0;
+        while (true)
         {
-            ref byte mask = ref tokens.GetOrAdd(text[range]);
+            int length = span[start..].IndexOf(' ');
+            if (length == 0)
+            {
+                hasEmpty = true;
+                int next = span[start..].IndexOfAnyExcept(' ');
+                if (next < 0)
+                    break;
+
+                start += next;
+                continue;
+            }
+
+            int end = length < 0 ? span.Length : start + length;
+            if (start == end)
+            {
+                hasEmpty = true;
+                break;
+            }
+
+            ReadOnlySpan<char> word = span[start..end];
+            ref byte mask = ref tokens.GetOrAdd(word, start, side == 2);
+            if (side == 2 && mask == 1)
+                intersection++;
+            mask |= side;
+
+            // An adjacent duplicate adds nothing to either set.
+            while (span.Length - end > word.Length && span[end + word.Length] == word[^1])
+            {
+                int next = end + 1 + word.Length;
+                if ((next < span.Length && span[next] != ' ') || !span.Slice(end + 1, word.Length).SequenceEqual(word))
+                    break;
+
+                end = next;
+            }
+
+            if (end == span.Length)
+                break;
+
+            start = end + 1;
+        }
+
+        if (hasEmpty)
+        {
+            ref byte mask = ref tokens.GetOrAdd(default, 0, side == 2);
             if (side == 2 && mask == 1)
                 intersection++;
             mask |= side;
