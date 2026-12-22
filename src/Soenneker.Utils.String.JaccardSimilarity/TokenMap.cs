@@ -28,7 +28,7 @@ internal ref struct TokenMap
             ArrayPool<TokenEntry>.Shared.Return(_rented);
     }
 
-    internal ref byte GetOrAdd(ReadOnlySpan<char> word, int start, bool second)
+    internal int Add(ReadOnlySpan<char> word, int start, byte side)
     {
         // Zero marks an empty slot. Complemented offsets distinguish the second input, including offset zero.
         int hash = string.GetHashCode(word, StringComparison.Ordinal) | int.MinValue;
@@ -48,18 +48,25 @@ internal ref struct TokenMap
                 }
 
                 entry.Hash = hash;
-                entry.Start = second ? ~start : start;
-                entry.Length = word.Length;
+                entry.Start = side == 2 ? ~start : start;
+                // Shared tokens are inserted first and already counted. Only first-only tokens can add a match.
+                entry.LengthAndPending = side == 1 ? word.Length | int.MinValue : word.Length;
                 _count++;
-                return ref entry.Value;
+                return 0;
             }
 
-            if (entry.Hash == hash && entry.Length == word.Length)
+            if (entry.Hash == hash && (entry.LengthAndPending & int.MaxValue) == word.Length)
             {
                 int offset = entry.Start;
                 ReadOnlySpan<char> key = offset < 0 ? _second.Slice(~offset, word.Length) : _first.Slice(offset, word.Length);
                 if (key.Equals(word, StringComparison.Ordinal))
-                    return ref entry.Value;
+                {
+                    if (side != 2 || entry.LengthAndPending >= 0)
+                        return 0;
+
+                    entry.LengthAndPending = word.Length;
+                    return 1;
+                }
             }
 
             slot = (slot + 1) & mask;

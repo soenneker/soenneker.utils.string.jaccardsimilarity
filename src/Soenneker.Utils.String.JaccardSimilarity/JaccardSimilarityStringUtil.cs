@@ -131,10 +131,7 @@ public static class JaccardSimilarityStringUtil
             }
 
             ReadOnlySpan<char> word = span[start..end];
-            ref byte mask = ref tokens.GetOrAdd(word, start, side == 2);
-            if (side == 2 && mask == 1)
-                intersection++;
-            mask |= side;
+            intersection += tokens.Add(word, start, side);
 
             // An adjacent duplicate adds nothing to either set.
             while (span.Length - end > word.Length && span[end + word.Length] == word[^1])
@@ -162,12 +159,7 @@ public static class JaccardSimilarityStringUtil
         }
 
         if (hasEmpty)
-        {
-            ref byte mask = ref tokens.GetOrAdd(default, 0, side == 2);
-            if (side == 2 && mask == 1)
-                intersection++;
-            mask |= side;
-        }
+            intersection += tokens.Add(default, 0, side);
 
         return intersection;
     }

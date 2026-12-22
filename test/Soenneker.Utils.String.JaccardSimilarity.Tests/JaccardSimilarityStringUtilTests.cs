@@ -12,6 +12,16 @@ public class JaccardSimilarityStringUtilTests : HostedUnitTest
     }
 
     [Test]
+    public void Repeated_matches_and_empty_tokens_count_once_across_growth()
+    {
+        string left = " x x " + string.Join(" ", System.Linq.Enumerable.Range(0, 300));
+        string right = "x  x " + string.Join(" ", System.Linq.Enumerable.Range(200, 300)) + "  x ";
+        double expected = 102d / 502d;
+        JaccardSimilarityStringUtil.CalculateSimilarity(left, right).Should().Be(expected);
+        JaccardSimilarityStringUtil.CalculateSimilarity(right, left).Should().Be(expected);
+    }
+
+    [Test]
     public void Shared_suffix_keeps_partial_words_and_repeated_tokens()
     {
         string tail = string.Join(" ", System.Linq.Enumerable.Range(0, 500));

@@ -4,6 +4,6 @@ internal struct TokenEntry
 {
     internal int Hash;
     internal int Start;
-    internal int Length;
-    internal byte Value;
+    // The sign bit marks an unmatched token from the first input, including the empty token.
+    internal int LengthAndPending;
 }
