@@ -1,5 +1,6 @@
 using System.Diagnostics.Contracts;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Soenneker.Utils.String.JaccardSimilarity;
 
@@ -60,6 +61,7 @@ public static class JaccardSimilarityStringUtil
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static int AddTokens(ref TokenMap tokens, ReadOnlySpan<char> span, byte side)
     {
         int intersection = 0;
@@ -101,6 +103,15 @@ public static class JaccardSimilarityStringUtil
                     break;
 
                 end = next;
+                // Wait for a third copy before scanning the rest of the run.
+                if (end - start > 2 * word.Length + 1 && span.Length - end >= 32)
+                {
+                    // Shift by one token and skip only complete word + separator pairs.
+                    int stride = word.Length + 1;
+                    ReadOnlySpan<char> tail = span[(end + 1)..];
+                    int repeats = tail.CommonPrefixLength(span[(end + 1 - stride)..]) / stride;
+                    end += repeats * stride;
+                }
             }
 
             if (end == span.Length)

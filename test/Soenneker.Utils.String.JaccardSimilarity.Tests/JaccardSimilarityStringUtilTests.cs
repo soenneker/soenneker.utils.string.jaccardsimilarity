@@ -79,4 +79,12 @@ public class JaccardSimilarityStringUtilTests : HostedUnitTest
 
         similarityPercentage.Should().BeApproximately(expectedPercentage, 0.001);
     }
+
+    [Test]
+    public void Repeated_words_stop_at_partial_matches_and_repeated_spaces()
+    {
+        string run = string.Concat(System.Linq.Enumerable.Repeat("abc ", 64));
+        double score = JaccardSimilarityStringUtil.CalculateSimilarity(run + "abcd  abc", "abc abcd");
+        score.Should().BeApproximately(2d / 3, 1e-12);
+    }
 }
