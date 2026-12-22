@@ -51,8 +51,22 @@ public static class JaccardSimilarityStringUtil
         var tokens = new TokenMap(first, second, stackalloc TokenEntry[32]);
         try
         {
-            AddTokens(ref tokens, first, 1);
-            int intersection = AddTokens(ref tokens, second, 2);
+            int start = 0;
+            if (first.Length >= 128 && second.Length >= 128 && first[0] == second[0])
+            {
+                int prefix = first.CommonPrefixLength(second);
+                if (prefix >= 128)
+                {
+                    // Exclude one separator so empty tokens on either side are preserved.
+                    start = first[..prefix].LastIndexOf(' ') + 1;
+                    if (start > 0)
+                        AddTokens(ref tokens, first[..(start - 1)], 3, 0);
+                }
+            }
+
+            int intersection = tokens.Count;
+            AddTokens(ref tokens, first, 1, start);
+            intersection += AddTokens(ref tokens, second, 2, start);
             return (double)intersection / tokens.Count;
         }
         finally
@@ -62,12 +76,11 @@ public static class JaccardSimilarityStringUtil
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static int AddTokens(ref TokenMap tokens, ReadOnlySpan<char> span, byte side)
+    private static int AddTokens(ref TokenMap tokens, ReadOnlySpan<char> span, byte side, int start)
     {
         int intersection = 0;
         // One empty token covers every leading, trailing or repeated separator.
         bool hasEmpty = false;
-        int start = 0;
         while (true)
         {
             int length = span[start..].IndexOf(' ');

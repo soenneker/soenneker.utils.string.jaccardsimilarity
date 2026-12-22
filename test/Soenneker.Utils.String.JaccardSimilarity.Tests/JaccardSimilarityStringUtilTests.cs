@@ -12,6 +12,32 @@ public class JaccardSimilarityStringUtilTests : HostedUnitTest
     }
 
     [Test]
+    [Arguments(64)]
+    [Arguments(65)]
+    [Arguments(513)]
+    public void Shared_words_also_appearing_after_the_split_count_correctly(int length)
+    {
+        string prefix = string.Join(" ", System.Linq.Enumerable.Range(0, length));
+        string first = prefix + "  0 0 apple";
+        string second = prefix + "  1 1 apricot";
+        double expected = (length + 1d) / (length + 3d);
+
+        JaccardSimilarityStringUtil.CalculateSimilarity(first, second).Should().Be(expected);
+        JaccardSimilarityStringUtil.CalculateSimilarity(second, first).Should().Be(expected);
+    }
+
+    [Test]
+    public void A_partial_word_at_the_split_remains_distinct()
+    {
+        string word = new string('x', 130);
+        string first = word + " repeat repeat item";
+        string second = word + " repeat repeat items";
+        double expected = 0.5d;
+
+        JaccardSimilarityStringUtil.CalculateSimilarity(first, second).Should().Be(expected);
+    }
+
+    [Test]
     [Arguments(24)]
     [Arguments(25)]
     [Arguments(513)]
