@@ -159,7 +159,7 @@ public static class JaccardSimilarityStringUtil
         }
 
         if (hasEmpty)
-            intersection += tokens.Add(default, 0, side);
+            intersection += tokens.AddEmpty(side);
 
         return intersection;
     }

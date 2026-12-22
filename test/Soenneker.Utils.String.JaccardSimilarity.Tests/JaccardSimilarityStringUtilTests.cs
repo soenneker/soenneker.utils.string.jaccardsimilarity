@@ -12,6 +12,15 @@ public class JaccardSimilarityStringUtilTests : HostedUnitTest
     }
 
     [Test]
+    public void Empty_token_counts_once_across_shared_sections()
+    {
+        string words = string.Join(" ", System.Linq.Enumerable.Range(0, 300));
+        string left = $" {words} alpha  beta {words} ";
+        string right = $" {words} alphabet beta  {words} ";
+        JaccardSimilarityStringUtil.CalculateSimilarity(left, right).Should().Be(302d / 304d);
+    }
+
+    [Test]
     public void Repeated_matches_and_empty_tokens_count_once_across_growth()
     {
         string left = " x x " + string.Join(" ", System.Linq.Enumerable.Range(0, 300));

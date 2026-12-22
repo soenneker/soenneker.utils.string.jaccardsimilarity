@@ -11,6 +11,7 @@ internal ref struct TokenMap
     private Span<TokenEntry> _entries;
     private TokenEntry[]? _rented;
     private int _count;
+    private byte _emptySides;
 
     internal TokenMap(ReadOnlySpan<char> first, ReadOnlySpan<char> second, Span<TokenEntry> entries)
     {
@@ -20,7 +21,14 @@ internal ref struct TokenMap
         entries.Clear();
     }
 
-    internal readonly int Count => _count;
+    internal readonly int Count => _count + (_emptySides == 0 ? 0 : 1);
+
+    internal int AddEmpty(byte side)
+    {
+        bool match = _emptySides == 1 && side == 2;
+        _emptySides |= side;
+        return match ? 1 : 0;
+    }
 
     internal readonly void Release()
     {
@@ -31,7 +39,9 @@ internal ref struct TokenMap
     internal int Add(ReadOnlySpan<char> word, int start, byte side)
     {
         // Zero marks an empty slot. Complemented offsets distinguish the second input, including offset zero.
-        int hash = string.GetHashCode(word, StringComparison.Ordinal) | int.MinValue;
+        int hash = string.GetHashCode(word, StringComparison.Ordinal) & int.MaxValue;
+        if (hash == 0)
+            hash = 1;
         int mask = _entries.Length - 1;
         int slot = hash & mask;
         while (true)
@@ -47,24 +57,24 @@ internal ref struct TokenMap
                     continue;
                 }
 
-                entry.Hash = hash;
-                entry.Start = side == 2 ? ~start : start;
                 // Shared tokens are inserted first and already counted. Only first-only tokens can add a match.
-                entry.LengthAndPending = side == 1 ? word.Length | int.MinValue : word.Length;
+                entry.Hash = side == 1 ? hash | int.MinValue : hash;
+                entry.Start = side == 2 ? ~start : start;
                 _count++;
                 return 0;
             }
 
-            if (entry.Hash == hash && (entry.LengthAndPending & int.MaxValue) == word.Length)
+            if ((entry.Hash & int.MaxValue) == hash)
             {
                 int offset = entry.Start;
-                ReadOnlySpan<char> key = offset < 0 ? _second.Slice(~offset, word.Length) : _first.Slice(offset, word.Length);
-                if (key.Equals(word, StringComparison.Ordinal))
+                ReadOnlySpan<char> tail = offset < 0 ? _second[~offset..] : _first[offset..];
+                if ((tail.Length == word.Length || tail.Length > word.Length && tail[word.Length] == ' ') &&
+                    tail[..word.Length].SequenceEqual(word))
                 {
-                    if (side != 2 || entry.LengthAndPending >= 0)
+                    if (side != 2 || entry.Hash >= 0)
                         return 0;
 
-                    entry.LengthAndPending = word.Length;
+                    entry.Hash = hash;
                     return 1;
                 }
             }
